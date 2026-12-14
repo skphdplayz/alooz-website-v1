@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================
-#  ALOOZ HOSTING — Ultimate Interactive Installer
+#  ALOOZ HOSTING — Config Fixed Installer
 # =====================================================
 
 set -e
@@ -44,34 +44,32 @@ collect_inputs() {
     
     # 1. Domain
     echo -e "${GREEN}➤ 1. Enter Domain Name (e.g., aloooz.bond):${NC}"
-    # Using /dev/tty to ensure input is read even if terminal glitches
-    read -p "   " DOMAIN < /dev/tty
-    DOMAIN=$(echo "$DOMAIN" | tr -d '[:space:]')
-    if [[ -z "$DOMAIN" ]]; then echo -e "${RED}   [!] Domain is required! Exiting.${NC}"; exit 1; fi
-
+    while true; do
+        read -p "   " DOMAIN
+        DOMAIN=$(echo "$DOMAIN" | tr -d '[:space:]')
+        if [[ -n "$DOMAIN" ]]; then break; else echo -e "${RED}   [!] Domain cannot be empty. Try again.${NC}"; fi
+    done
     echo ""
 
     # 2. Cloudflare Token
     echo -e "${GREEN}➤ 2. Enter Cloudflare API Token (Press ENTER to skip):${NC}"
-    read -p "   " CF_TOKEN < /dev/tty
+    read -p "   " CF_TOKEN
     CF_TOKEN=$(echo "$CF_TOKEN" | tr -d '[:space:]')
-
     echo ""
 
     # 3. Admin Username
     echo -e "${GREEN}➤ 3. Enter Admin Username (Press ENTER for default 'admin'):${NC}"
-    read -p "   " ADMIN_USER < /dev/tty
+    read -p "   " ADMIN_USER
     ADMIN_USER=$(echo "$ADMIN_USER" | tr -d '[:space:]')
     if [[ -z "$ADMIN_USER" ]]; then ADMIN_USER="admin"; fi
-
     echo ""
 
     # 4. Admin Password
     while true; do
         echo -e "${GREEN}➤ 4. Enter Admin Password (Min 8 characters):${NC}"
-        read -rsp "   " ADMIN_PASS < /dev/tty; echo
+        read -rsp "   " ADMIN_PASS; echo
         echo -e "${GREEN}➤ 5. Confirm Password:${NC}"
-        read -rsp "   " ADMIN_PASS2 < /dev/tty; echo
+        read -rsp "   " ADMIN_PASS2; echo
         
         if [[ "$ADMIN_PASS" == "$ADMIN_PASS2" && ${#ADMIN_PASS} -ge 8 ]]; then
             break
@@ -81,7 +79,7 @@ collect_inputs() {
     done
     
     echo ""
-    echo -e "${GREEN}✅ Setup Complete! Auto-installation starting in 3 seconds...${NC}"
+    echo -e "${GREEN}✅ Inputs received! Starting installation in 3 seconds...${NC}"
     sleep 3
 }
 
