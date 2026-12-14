@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ALOOZ HOSTING</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,sans-serif}
+body{background:#0f172a;color:#e2e8f0;min-height:100vh}
+.nav{background:#1e293b;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #334155}
+.nav h1{color:#38bdf8;font-size:20px}
+.container{max-width:1100px;margin:20px auto;padding:0 20px}
+.card{background:#1e293b;padding:20px;border-radius:10px;margin:12px 0;border:1px solid #334155}
+input,textarea,select,button{width:100%;padding:10px;margin:6px 0;border-radius:6px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:14px}
+button{background:#38bdf8;color:#0f172a;font-weight:600;cursor:pointer;border:none}
+button:hover{background:#0ea5e9}
+button.danger{background:#ef4444;color:#fff}
+button.small{width:auto;padding:6px 12px;font-size:12px;display:inline-block;margin:2px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tabs button{width:auto;padding:8px 16px;background:#334155;color:#e2e8f0}
+.tabs button.active{background:#38bdf8;color:#0f172a}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px;text-align:left;border-bottom:1px solid #334155}
+th{color:#94a3b8;font-weight:600}
+h2{font-size:18px;margin-bottom:10px;color:#38bdf8}
+h3{font-size:15px;margin:12px 0 6px}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <h1 id="site-title">ALOOZ HOSTING</h1>
+  <div>
+    <button class="small" onclick="showView('user')">User Site</button>
+    <button class="small" onclick="showView('admin')">Admin</button>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ========== USER VIEW ========== -->
+<div id="view-user">
+  <div class="card" id="login-card">
+    <h2>Login with Google</h2>
+    <div id="g_id_onload" data-client_id="" data-callback="handleGoogleLogin" data-auto_prompt="false"></div>
+    <div class="g_id_signin" data-type="standard"></div>
+  </div>
+  <div id="user-panel" class="hidden">
+    <div class="card">
+      <p>Welcome, <b id="uname"></b> <button class="small danger" onclick="logout()">Logout</button></p>
+    </div>
+    <div class="card">
+      <h2>Plans</h2>
+      <div id="plans-list"></div>
+    </div>
+    <div class="card">
+      <h2>Reviews</h2>
+      <div id="reviews-list"></div>
+      <h3>Write Review</h3>
+      <textarea id="rv-content" placeholder="Your review"></textarea>
+      <input type="number" id="rv-rating" min="1" max="5" placeholder="Rating 1-5">
+      <button onclick="submitReview()">Submit Review</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== ADMIN VIEW ========== -->
+<div id="view-admin" class="hidden">
+  <div id="admin-login" class="card">
+    <h2>Admin Login</h2>
+    <input id="a-user" placeholder="Username">
+    <input id="a-pass" type="password" placeholder="Password">
+    <button onclick="adminLogin()">Login</button>
+  </div>
+
+  <div id="admin-panel" class="hidden">
+    <div class="tabs">
+      <button data-tab="dash" class="active" onclick="switchTab('dash',this)">Dashboard</button>
+      <button data-tab="plans" onclick="switchTab('plans',this)">Plans</button>
+      <button data-tab="users" onclick="switchTab('users',this)">Users</button>
+      <button data-tab="orders" onclick="switchTab('orders',this)">Orders</button>
+      <button data-tab="reviews" onclick="switchTab('reviews',this)">Reviews</button>
+      <button data-tab="settings" onclick="switchTab('settings',this)">Settings</button>
+      <button data-tab="payment" onclick="switchTab('payment',this)">Payment</button>
+      <button data-tab="security" onclick="switchTab('security',this)">Security</button>
+      <button class="danger" style="width:auto;padding:8px 16px" onclick="adminLogout()">Logout</button>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="tab-dash" class="tab-content">
+      <div class="card"><h2>Welcome Admin</h2><p>Use tabs above to manage everything.</p></div>
+    </div>
+
+    <!-- Plans -->
+    <div id="tab-plans" class="tab-content hidden">
+      <div class="card">
+        <h2>Add Plan</h2>
+        <input id="p-name" placeholder="Plan name">
+        <input id="p-price" type="number" step="0.01" placeholder="Price">
+        <textarea id="p-desc" placeholder="Description"></textarea>
+        <button onclick="addPlan()">Add Plan</button>
+      </div>
+      <div class="card"><h2>All Plans</h2><table id="plans-table"></table></div>
+    </div>
+
+    <!-- Users -->
+    <div id="tab-users" class="tab-content hidden">
+      <div class="card"><h2>All Users</h2><table id="users-table"></table></div>
+    </div>
+
+    <!-- Orders -->
+    <div id="tab-orders" class="tab-content hidden">
+      <div class="card"><h2>All Orders</h2><table id="orders-table"></table></div>
+    </div>
+
+    <!-- Reviews -->
+    <div id="tab-reviews" class="tab-content hidden">
+      <div class="card"><h2>All Reviews</h2><table id="reviews-table"></table></div>
+    </div>
+
+    <!-- Settings -->
+    <div id="tab-settings" class="tab-content hidden">
+      <div class="card">
+        <h2>Site Settings</h2>
+        <h3>Branding</h3>
+        <input id="s-sitename" placeholder="Site Name">
+        <input id="s-sitelogo" placeholder="Logo URL">
+        <h3>Google Login</h3>
+        <input id="s-googlecid" placeholder="Google Client ID">
+        <h3>Cloudflare</h3>
+        <input id="s-cftoken" placeholder="Cloudflare API Token">
+        <h3>Currency</h3>
+        <input id="s-currency" placeholder="USD / BDT / INR">
+        <button onclick="saveSettings()">Save Settings</button>
+      </div>
+    </div>
+
+    <!-- Payment -->
+    <div id="tab-payment" class="tab-content hidden">
+      <div class="card">
+        <h2>Payment Methods</h2>
+        <h3>Stripe</h3>
+        <input id="s-stripekey" placeholder="Stripe Publishable Key">
+        <input id="s-stripesecret" placeholder="Stripe Secret Key" type="password">
+        <h3>PayPal</h3>
+        <input id="s-paypalcid" placeholder="PayPal Client ID">
+        <input id="s-paypalsecret" placeholder="PayPal Secret" type="password">
+        <h3>Manual (bKash/Nagad)</h3>
+        <textarea id="s-manual" placeholder="bKash/Nagad number and instructions"></textarea>
+        <button onclick="savePayment()">Save Payment Settings</button>
+      </div>
+    </div>
+
+    <!-- Security -->
+    <div id="tab-security" class="tab-content hidden">
+      <div class="card">
+        <h2>Reset Admin Credentials</h2>
+        <input id="sec-user" placeholder="New Username">
+        <input id="sec-pass" type="password" placeholder="New Password (min 8)">
+        <input id="sec-pass2" type="password" placeholder="Confirm Password">
+        <button onclick="resetAdminCreds()">Update Credentials</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</div>
+
+<script>
+let TOKEN = localStorage.getItem('admin_token');
+let USER = JSON.parse(localStorage.getItem('user') || 'null');
+let CONFIG = {};
+
+async function loadConfig() {
+  CONFIG = await (await fetch('/api/config')).json();
+  document.getElementById('site-title').textContent = CONFIG.siteName || 'ALOOZ HOSTING';
+  document.getElementById('g_id_onload').dataset.client_id = CONFIG.googleClientId;
+  if (window.google && CONFIG.googleClientId) {
+    google.accounts.id.initialize({ client_id: CONFIG.googleClientId, callback: handleGoogleLogin });
+    google.accounts.id.renderButton(document.querySelector('.g_id_signin'), { theme: 'outline', size: 'large' });
+  }
+}
+loadConfig();
+
+function showView(v) {
+  document.getElementById('view-user').classList.toggle('hidden', v !== 'user');
+  document.getElementById('view-admin').classList.toggle('hidden', v !== 'admin');
+}
+
+// ===== USER =====
+async function handleGoogleLogin(resp) {
+  const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+  const d = await r.json();
+  if (!d.success) return alert(d.error || 'Login failed');
+  USER = d.user; localStorage.setItem('user', JSON.stringify(USER));
+  document.getElementById('login-card').classList.add('hidden');
+  document.getElementById('user-panel').classList.remove('hidden');
+  document.getElementById('uname').textContent = USER.name || USER.email;
+  loadPlans(); loadReviews();
+}
+function logout() { localStorage.removeItem('user'); location.reload(); }
+
+async function loadPlans() {
+  const plans = await (await fetch('/api/plans')).json();
+  document.getElementById('plans-list').innerHTML = plans.map(p =>
+    `<div class="card"><b>${p.name}</b> - ${CONFIG.currency || 'USD'} ${p.price}<br><small>${p.description}</small><br><button class="small" onclick="orderPlan(${p.id},'${p.name}',${p.price})">Order</button></div>`
+  ).join('');
+}
+async function orderPlan(id, name, price) {
+  await fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: USER.id, planId: id }) });
+  alert('Order placed! Payment pending (admin will confirm).');
+}
+async function loadReviews() {
+  const rv = await (await fetch('/api/reviews')).json();
+  document.getElementById('reviews-list').innerHTML = rv.map(r =>
+    `<div class="card"><b>${r.name}</b> (${r.rating}/5)<br>${r.content}</div>`
+  ).join('') || '<p>No reviews yet.</p>';
+}
+async function submitReview() {
+  const content = document.getElementById('rv-content').value;
+  const rating = +document.getElementById('rv-rating').value;
+  if (!content || !rating) return alert('Fill all fields');
+  await fetch('/api/reviews', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: USER.id, content, rating }) });
+  alert('Review submitted (awaiting admin approval)');
+  document.getElementById('rv-content').value = '';
+}
+
+// ===== ADMIN =====
+async function adminLogin() {
+  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: a_user.value, password: a_pass.value }) });
+  const d = await r.json();
+  if (!d.token) return alert('Login failed');
+  TOKEN = d.token; localStorage.setItem('admin_token', TOKEN);
+  enterAdmin();
+}
+function adminLogout() { localStorage.removeItem('admin_token'); location.reload(); }
+
+async function api(path, opts = {}) {
+  return (await fetch('/api/admin' + path, { ...opts, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN, ...(opts.headers || {}) } })).json();
+}
+
+function enterAdmin() {
+  document.getElementById('admin-login').classList.add('hidden');
+  document.getElementById('admin-panel').classList.remove('hidden');
+  loadAdminPlans(); loadUsers(); loadOrders(); loadAdminReviews(); loadSettings();
+}
+if (TOKEN) enterAdmin();
+
+function switchTab(tab, btn) {
+  document.querySelectorAll('.tab-content').forEach(e => e.classList.add('hidden'));
+  document.getElementById('tab-' + tab).classList.remove('hidden');
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (tab === 'plans') loadAdminPlans();
+  if (tab === 'users') loadUsers();
+  if (tab === 'orders') loadOrders();
+  if (tab === 'reviews') loadAdminReviews();
+  if (tab === 'settings') loadSettings();
+  if (tab === 'payment') loadPayment();
+}
+
+async function loadAdminPlans() {
+  const plans = await api('/plans');
+  document.getElementById('plans-table').innerHTML = `<tr><th>ID</th><th>Name</th><th>Price</th><th>Active</th><th>Action</th></tr>` +
+    plans.map(p => `<tr><td>${p.id}</td><td>${p.name}</td><td>${p.price}</td><td>${p.active ? 'Yes' : 'No'}</td>
+      <td><button class="small danger" onclick="delPlan(${p.id})">Delete</button>
+      <button class="small" onclick="togglePlan(${p.id},${p.active})">${p.active ? 'Deactivate' : 'Activate'}</button></td></tr>`).join('');
+}
+async function addPlan() {
+  const name = p_name.value, price = +p_price.value, description = p_desc.value;
+  if (!name || !price) return alert('Fill name & price');
+  await api('/plans', { method: 'POST', body: JSON.stringify({ name, price, description }) });
+  p_name.value = p_price.value = p_desc.value = '';
+  loadAdminPlans();
+}
+async function delPlan(id) { if (confirm('Delete this plan?')) { await api('/plans/' + id, { method: 'DELETE' }); loadAdminPlans(); } }
+async function togglePlan(id, active) {
+  const plans = await api('/plans');
+  const p = plans.find(x => x.id === id);
+  await api('/plans/' + id, { method: 'PUT', body: JSON.stringify({ ...p, active: !active }) });
+  loadAdminPlans();
+}
+
+async function loadUsers() {
+  const users = await api('/users');
+  document.getElementById('users-table').innerHTML = `<tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Blocked</th><th>Action</th></tr>` +
+    users.map(u => `<tr><td>${u.id}</td><td>${u.name || ''}</td><td>${u.email}</td><td>${u.role}</td><td>${u.blocked ? 'Yes' : 'No'}</td>
+      <td><button class="small" onclick="toggleBlock(${u.id},${u.blocked})">${u.blocked ? 'Unblock' : 'Block'}</button>
+      <button class="small danger" onclick="delUser(${u.id})">Delete</button></td></tr>`).join('');
+}
+async function toggleBlock(id, b) { await api('/users/' + id, { method: 'PUT', body: JSON.stringify({ role: 'user', blocked: !b }) }); loadUsers(); }
+async function delUser(id) { if (confirm('Delete this user?')) { await api('/users/' + id, { method: 'DELETE' }); loadUsers(); } }
+
+async function loadOrders() {
+  const o = await api('/orders');
+  document.getElementById('orders-table').innerHTML = `<tr><th>ID</th><th>User</th><th>Plan</th><th>Status</th><th>Method</th><th>Date</th><th>Action</th></tr>` +
+    o.map(x => `<tr><td>${x.id}</td><td>${x.user_name || '-'}</td><td>${x.plan_name || '-'}</td><td>${x.status}</td><td>${x.payment_method || '-'}</td><td>${x.created_at}</td>
+      <td><select onchange="setOrderStatus(${x.id},this.value)">
+        <option ${x.status === 'pending' ? 'selected' : ''}>pending</option>
+        <option ${x.status === 'paid' ? 'selected' : ''}>paid</option>
+        <option ${x.status === 'delivered' ? 'selected' : ''}>delivered</option>
+        <option ${x.status === 'cancelled' ? 'selected' : ''}>cancelled</option></select></td></tr>`).join('');
+}
+async function setOrderStatus(id, s) { await api('/orders/' + id, { method: 'PUT', body: JSON.stringify({ status: s }) }); }
+
+async function loadAdminReviews() {
+  const r = await api('/reviews');
+  document.getElementById('reviews-table').innerHTML = `<tr><th>ID</th><th>User</th><th>Rating</th><th>Content</th><th>Approved</th><th>Action</th></tr>` +
+    r.map(x => `<tr><td>${x.id}</td><td>${x.name || '-'}</td><td>${x.rating}/5</td><td>${x.content}</td><td>${x.approved ? 'Yes' : 'No'}</td>
+      <td><button class="small" onclick="approveReview(${x.id},${x.approved})">${x.approved ? 'Reject' : 'Approve'}</button>
+      <button class="small danger" onclick="delReview(${x.id})">Delete</button></td></tr>`).join('');
+}
+async function approveReview(id, a) { await api('/reviews/' + id, { method: 'PUT', body: JSON.stringify({ approved: !a }) }); loadAdminReviews(); }
+async function delReview(id) { if (confirm('Delete this review?')) { await api('/reviews/' + id, { method: 'DELETE' }); loadAdminReviews(); } }
+
+async function loadSettings() {
+  const s = await api('/settings');
+  s_sitename.value = s.siteName || '';
+  s_sitelogo.value = s.siteLogo || '';
+  s_googlecid.value = s.googleClientId || '';
+  s_cftoken.value = s.cfToken || '';
+  s_currency.value = s.currency || 'USD';
+}
+async function saveSettings() {
+  await api('/settings', { method: 'POST', body: JSON.stringify({
+    siteName: s_sitename.value, siteLogo: s_sitelogo.value, googleClientId: s_googlecid.value,
+    cfToken: s_cftoken.value, currency: s_currency.value
+  })});
+  alert('Settings saved! Google changes may need service restart.');
+  loadConfig();
+}
+
+async function loadPayment() {
+  const s = await api('/settings');
+  s_stripekey.value = s.stripeKey || '';
+  s_stripesecret.value = s.stripeSecret || '';
+  s_paypalcid.value = s.paypalClientId || '';
+  s_paypalsecret.value = s.paypalSecret || '';
+  s_manual.value = s.manualPayment || '';
+}
+async function savePayment() {
+  await api('/settings', { method: 'POST', body: JSON.stringify({
+    stripeKey: s_stripekey.value, stripeSecret: s_stripesecret.value,
+    paypalClientId: s_paypalcid.value, paypalSecret: s_paypalsecret.value,
+    manualPayment: s_manual.value
+  })});
+  alert('Payment settings saved!');
+}
+
+async function resetAdminCreds() {
+  const u = sec_user.value, p = sec_pass.value, p2 = sec_pass2.value;
+  if (p !== p2) return alert('Passwords do not match');
+  if (p.length < 8) return alert('Password must be at least 8 characters');
+  const r = await api('/reset-password', { method: 'POST', body: JSON.stringify({ newUsername: u, newPassword: p }) });
+  if (r.ok) { alert('Credentials updated! Please login again.'); adminLogout(); }
+  else alert(r.error || 'Failed');
+}
+
+if (USER) {
+  document.getElementById('login-card').classList.add('hidden');
+  document.getElementById('user-panel').classList.remove('hidden');
+  document.getElementById('uname').textContent = USER.name || USER.email;
+  loadPlans(); loadReviews();
+}
+</script>
+</body>
+</html>
