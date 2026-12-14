@@ -1,7 +1,6 @@
 #!/bin/bash
 # =====================================================
-#  ALOOZ HOSTING — One-Click Installer (Full Admin Panel)
-#  Supports: Ubuntu 20.04/22.04/24.04, Debian 11/12
+#  ALOOZ HOSTING — One-Click Installer (Fixed Inputs)
 # =====================================================
 
 set -e
@@ -37,27 +36,58 @@ animate_banner() {
 }
 
 collect_inputs() {
-    echo -e "${YELLOW}Enter required information:${NC}\n"
-    read -rp "$(echo -e ${CYAN}"Domain (example.com): "${NC})" DOMAIN
-    [[ -z "$DOMAIN" ]] && { echo -e "${RED}Domain required!${NC}"; exit 1; }
+    echo -e "${YELLOW}=========================================${NC}"
+    echo -e "${YELLOW}   Enter Required Information Below      ${NC}"
+    echo -e "${YELLOW}=========================================${NC}"
+    
+    # 1. Domain Input
+    echo -e "${CYAN}1. Domain Name${NC} (Example: panel.yourdomain.com)"
+    echo -e "${YELLOW}   [Press ENTER to use VPS IP instead]${NC}"
+    read -p "   > " DOMAIN
+    if [[ -z "$DOMAIN" ]]; then
+        DOMAIN=$(curl -s ifconfig.me)
+        echo -e "${GREEN}   Using IP: $DOMAIN${NC}"
+    fi
+    echo ""
 
-    read -rp "$(echo -e ${CYAN}"Cloudflare API Token: "${NC})" CF_TOKEN
-    read -rp "$(echo -e ${CYAN}"Google Client ID: "${NC})" GOOGLE_CID
+    # 2. Cloudflare Token
+    echo -e "${CYAN}2. Cloudflare API Token${NC}"
+    echo -e "${YELLOW}   [Press ENTER to skip]${NC}"
+    read -p "   > " CF_TOKEN
+    echo ""
 
-    read -rp "$(echo -e ${CYAN}"Admin Username [admin]: "${NC})" ADMIN_USER
-    [[ -z "$ADMIN_USER" ]] && ADMIN_USER="admin"
+    # 3. Google Client ID
+    echo -e "${CYAN}3. Google OAuth Client ID${NC}"
+    echo -e "${YELLOW}   [Press ENTER to skip]${NC}"
+    read -p "   > " GOOGLE_CID
+    echo ""
 
+    # 4. Admin Username
+    echo -e "${CYAN}4. Admin Username${NC} (Default: admin)"
+    read -p "   > " ADMIN_USER
+    if [[ -z "$ADMIN_USER" ]]; then ADMIN_USER="admin"; fi
+    echo ""
+
+    # 5. Admin Password
     while true; do
-        read -rsp "$(echo -e ${CYAN}"Admin Password (min 8): "${NC})" ADMIN_PASS; echo
-        read -rsp "$(echo -e ${CYAN}"Confirm Password: "${NC})" ADMIN_PASS2; echo
-        [[ "$ADMIN_PASS" == "$ADMIN_PASS2" && ${#ADMIN_PASS} -ge 8 ]] && break
-        echo -e "${RED}Password mismatch or too short!${NC}"
+        echo -e "${CYAN}5. Admin Password${NC} (Minimum 8 characters)"
+        read -rsp "   > " ADMIN_PASS; echo
+        echo -e "${CYAN}6. Confirm Password${NC}"
+        read -rsp "   > " ADMIN_PASS2; echo
+        
+        if [[ "$ADMIN_PASS" == "$ADMIN_PASS2" && ${#ADMIN_PASS} -ge 8 ]]; then
+            break
+        else
+            echo -e "${RED}   [!] Passwords do not match or too short. Try again.${NC}\n"
+        fi
     done
-    echo -e "${GREEN}Input accepted${NC}"; sleep 1
+    
+    echo -e "${GREEN}   [+] Inputs accepted!${NC}"
+    sleep 1
 }
 
 install_deps() {
-    echo -e "${YELLOW}Installing system packages...${NC}"
+    echo -e "${YELLOW}[*] Installing system packages (Please wait)...${NC}"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -y >>"$LOG_FILE" 2>&1
     apt-get install -y curl wget git nginx sqlite3 certbot python3-certbot-nginx \
@@ -67,11 +97,11 @@ install_deps() {
         apt-get install -y nodejs >>"$LOG_FILE" 2>&1
     fi
     npm install -g pm2 >>"$LOG_FILE" 2>&1
-    echo -e "${GREEN}Dependencies installed${NC}"
+    echo -e "${GREEN}[+] Dependencies installed${NC}"
 }
 
 deploy_app() {
-    echo -e "${YELLOW}Deploying application...${NC}"
+    echo -e "${YELLOW}[*] Deploying application...${NC}"
     mkdir -p "$APP_DIR/public"
 
     cat > "$APP_DIR/package.json" <<'EOF'
@@ -91,8 +121,9 @@ deploy_app() {
 }
 EOF
 
-    cp /tmp/aloooz_server.js "$APP_DIR/server.js"
-    cp /tmp/aloooz_index.html "$APP_DIR/public/index.html"
+    # Fetch files from GitHub
+    curl -fsSL https://raw.githubusercontent.com/skphdplayz/alooz-website-v1/main/aloooz_server.js -o "$APP_DIR/server.js"
+    curl -fsSL https://raw.githubusercontent.com/skphdplayz/alooz-website-v1/main/aloooz_index.html -o "$APP_DIR/public/index.html"
 
     JWT_SECRET=$(openssl rand -hex 32)
     cat > "$APP_DIR/.env" <<EOF
@@ -121,11 +152,11 @@ EOF
     chmod 600 "$CONF_FILE"
 
     cd "$APP_DIR" && npm install >>"$LOG_FILE" 2>&1
-    echo -e "${GREEN}Application deployed${NC}"
+    echo -e "${GREEN}[+] Application deployed${NC}"
 }
 
 configure_nginx() {
-    echo -e "${YELLOW}Configuring Nginx + SSL...${NC}"
+    echo -e "${YELLOW}[*] Configuring Nginx + SSL...${NC}"
     cat > /etc/nginx/sites-available/aloooz <<EOF
 server {
     listen 80;
@@ -155,13 +186,18 @@ EOF
                 -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
                 --data "{\"type\":\"A\",\"name\":\"$DOMAIN\",\"content\":\"$SERVER_IP\",\"proxied\":false}" \
                 >>"$LOG_FILE" 2>&1
-            echo -e "${GREEN}Cloudflare DNS record created (DNS only mode)${NC}"
+            echo -e "${GREEN}[+] Cloudflare DNS record created (DNS only mode)${NC}"
         fi
     fi
 
-    sleep 30
-    certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --redirect >>"$LOG_FILE" 2>&1 \
-        || echo -e "${YELLOW}SSL failed - run later: certbot --nginx -d $DOMAIN${NC}"
+    # Only try SSL if it's a real domain (not an IP)
+    if [[ "$DOMAIN" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo -e "${YELLOW}[!] IP address detected. Skipping SSL generation.${NC}"
+    else
+        sleep 15
+        certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --redirect >>"$LOG_FILE" 2>&1 \
+            || echo -e "${YELLOW}[!] SSL failed - run later: certbot --nginx -d $DOMAIN${NC}"
+    fi
 }
 
 start_service() {
@@ -169,7 +205,7 @@ start_service() {
     pm2 start server.js --name "$SERVICE_NAME" >>"$LOG_FILE" 2>&1
     pm2 startup systemd -u root --hp /root >>"$LOG_FILE" 2>&1
     pm2 save >>"$LOG_FILE" 2>&1
-    echo -e "${GREEN}Service started${NC}"
+    echo -e "${GREEN}[+] Service started${NC}"
 }
 
 management_panel() {
@@ -201,7 +237,7 @@ management_panel() {
                python3 -c "import json;c=json.load(open('$CONF_FILE'));c['adminUser']='$NU';c['adminPass']='$NP';json.dump(c,open('$CONF_FILE','w'),indent=2)"
                echo -e "${GREEN}Updated${NC}" ;;
             3) pm2 status "$SERVICE_NAME" 2>/dev/null
-               curl -s -o /dev/null -w "HTTP: %{http_code}\n" "https://$DOMAIN" 2>/dev/null ;;
+               curl -s -o /dev/null -w "HTTP: %{http_code}\n" "http://$DOMAIN" 2>/dev/null ;;
             4) echo "--- CPU ---"; top -bn1 | grep "Cpu(s)"
                echo "--- MEM ---"; free -h
                echo "--- DISK ---"; df -h /
@@ -247,7 +283,7 @@ main() {
     echo -e "${GREEN}+----------------------------------------------+${NC}"
     echo -e "${GREEN}|   ALOOZ HOSTING INSTALLED SUCCESSFULLY       |${NC}"
     echo -e "${GREEN}+----------------------------------------------+${NC}"
-    echo -e "URL     : ${CYAN}https://$DOMAIN${NC}"
+    echo -e "URL     : ${CYAN}http://$DOMAIN${NC}"
     echo -e "Admin   : ${CYAN}$ADMIN_USER${NC}"
     echo -e "App Dir : ${CYAN}$APP_DIR${NC}"
     echo -e "Config  : ${CYAN}$CONF_FILE${NC}"
