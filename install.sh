@@ -59,26 +59,26 @@ install_packages() {
   case "$OS_ID" in
     ubuntu|debian|linuxmint|pop)
       apt-get update -y
-      apt-get install -y curl ca-certificates tar xz-utils make g++ python3 pkg-config openssl sqlite3
+      apt-get install -y curl ca-certificates tar xz-utils make g++ python3 python3-setuptools pkg-config openssl sqlite3
       ;;
     fedora)
-      dnf install -y curl ca-certificates tar xz make gcc-c++ python3 pkgconf-pkg-config openssl sqlite
+      dnf install -y curl ca-certificates tar xz make gcc-c++ python3 python3-setuptools pkgconf-pkg-config openssl sqlite
       ;;
     rhel|rocky|almalinux|centos)
       if command -v dnf >/dev/null 2>&1; then
-        dnf install -y curl ca-certificates tar xz make gcc-c++ python3 pkgconf-pkg-config openssl sqlite
+        dnf install -y curl ca-certificates tar xz make gcc-c++ python3 python3-setuptools pkgconf-pkg-config openssl sqlite
       else
         yum install -y curl ca-certificates tar xz make gcc-c++ python3 openssl sqlite
       fi
       ;;
     alpine)
-      apk add --no-cache bash curl ca-certificates tar xz make g++ python3 pkgconf openssl sqlite
+      apk add --no-cache bash curl ca-certificates tar xz make g++ python3 py3-setuptools pkgconf openssl sqlite
       ;;
     *)
       echo "Unknown distro package manager. Trying common package managers..."
-      if command -v apt-get >/dev/null 2>&1; then apt-get update -y && apt-get install -y curl ca-certificates tar xz-utils make g++ python3 pkg-config openssl sqlite3
+      if command -v apt-get >/dev/null 2>&1; then apt-get update -y && apt-get install -y curl ca-certificates tar xz-utils make g++ python3 python3-setuptools pkg-config openssl sqlite3
       elif command -v dnf >/dev/null 2>&1; then dnf install -y curl ca-certificates tar xz make gcc-c++ python3 openssl sqlite
-      elif command -v apk >/dev/null 2>&1; then apk add --no-cache bash curl ca-certificates tar xz make g++ python3 pkgconf openssl sqlite
+      elif command -v apk >/dev/null 2>&1; then apk add --no-cache bash curl ca-certificates tar xz make g++ python3 py3-setuptools pkgconf openssl sqlite
       else die "Unsupported package manager. Install curl, tar, xz, compiler, Python 3 and OpenSSL manually."
       fi
       ;;
@@ -226,7 +226,10 @@ install_all() {
   fetch_files
   cd "$APP_DIR"
   npm init -y >/dev/null 2>&1
-  npm install --omit=dev express@4 better-sqlite3 bcryptjs express-session connect-sqlite3 helmet express-rate-limit multer dotenv
+  # Prefer the upstream N-API prebuilt binary. Do NOT force source compilation:
+  # that caused Debian 13 to invoke an old node-gyp which imports removed distutils.
+  npm install --no-audit --no-fund --omit=dev \
+    express@4 better-sqlite3@^12 bcryptjs express-session connect-sqlite3 helmet express-rate-limit multer dotenv
   write_env "$admin_user" "$admin_pass"
   install_cloudflared
   printf '%s' "$cf_token" >/etc/alooz-hosting/cloudflare.token
