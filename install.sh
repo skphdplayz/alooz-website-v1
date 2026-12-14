@@ -1,6 +1,6 @@
 #!/bin/bash
 # =====================================================
-#  ALOOZ HOSTING — One-Click Installer (Fixed Inputs)
+#  ALOOZ HOSTING — Ultimate Interactive Installer
 # =====================================================
 
 set -e
@@ -36,44 +36,42 @@ animate_banner() {
 }
 
 collect_inputs() {
-    echo -e "${YELLOW}=========================================${NC}"
-    echo -e "${YELLOW}   Enter Required Information Below      ${NC}"
-    echo -e "${YELLOW}=========================================${NC}"
+    clear
+    echo -e "${CYAN}====================================================${NC}"
+    echo -e "${YELLOW}     PLEASE ENTER YOUR SETUP INFORMATION            ${NC}"
+    echo -e "${CYAN}====================================================${NC}"
+    echo ""
     
-    # 1. Domain Input
-    echo -e "${CYAN}1. Domain Name${NC} (Example: panel.yourdomain.com)"
-    echo -e "${YELLOW}   [Press ENTER to use VPS IP instead]${NC}"
-    read -p "   > " DOMAIN
-    if [[ -z "$DOMAIN" ]]; then
-        DOMAIN=$(curl -s ifconfig.me)
-        echo -e "${GREEN}   Using IP: $DOMAIN${NC}"
-    fi
+    # 1. Domain
+    echo -e "${GREEN}➤ 1. Enter Domain Name (e.g., aloooz.bond):${NC}"
+    # Using /dev/tty to ensure input is read even if terminal glitches
+    read -p "   " DOMAIN < /dev/tty
+    DOMAIN=$(echo "$DOMAIN" | tr -d '[:space:]')
+    if [[ -z "$DOMAIN" ]]; then echo -e "${RED}   [!] Domain is required! Exiting.${NC}"; exit 1; fi
+
     echo ""
 
     # 2. Cloudflare Token
-    echo -e "${CYAN}2. Cloudflare API Token${NC}"
-    echo -e "${YELLOW}   [Press ENTER to skip]${NC}"
-    read -p "   > " CF_TOKEN
+    echo -e "${GREEN}➤ 2. Enter Cloudflare API Token (Press ENTER to skip):${NC}"
+    read -p "   " CF_TOKEN < /dev/tty
+    CF_TOKEN=$(echo "$CF_TOKEN" | tr -d '[:space:]')
+
     echo ""
 
-    # 3. Google Client ID
-    echo -e "${CYAN}3. Google OAuth Client ID${NC}"
-    echo -e "${YELLOW}   [Press ENTER to skip]${NC}"
-    read -p "   > " GOOGLE_CID
-    echo ""
-
-    # 4. Admin Username
-    echo -e "${CYAN}4. Admin Username${NC} (Default: admin)"
-    read -p "   > " ADMIN_USER
+    # 3. Admin Username
+    echo -e "${GREEN}➤ 3. Enter Admin Username (Press ENTER for default 'admin'):${NC}"
+    read -p "   " ADMIN_USER < /dev/tty
+    ADMIN_USER=$(echo "$ADMIN_USER" | tr -d '[:space:]')
     if [[ -z "$ADMIN_USER" ]]; then ADMIN_USER="admin"; fi
+
     echo ""
 
-    # 5. Admin Password
+    # 4. Admin Password
     while true; do
-        echo -e "${CYAN}5. Admin Password${NC} (Minimum 8 characters)"
-        read -rsp "   > " ADMIN_PASS; echo
-        echo -e "${CYAN}6. Confirm Password${NC}"
-        read -rsp "   > " ADMIN_PASS2; echo
+        echo -e "${GREEN}➤ 4. Enter Admin Password (Min 8 characters):${NC}"
+        read -rsp "   " ADMIN_PASS < /dev/tty; echo
+        echo -e "${GREEN}➤ 5. Confirm Password:${NC}"
+        read -rsp "   " ADMIN_PASS2 < /dev/tty; echo
         
         if [[ "$ADMIN_PASS" == "$ADMIN_PASS2" && ${#ADMIN_PASS} -ge 8 ]]; then
             break
@@ -82,12 +80,13 @@ collect_inputs() {
         fi
     done
     
-    echo -e "${GREEN}   [+] Inputs accepted!${NC}"
-    sleep 1
+    echo ""
+    echo -e "${GREEN}✅ Setup Complete! Auto-installation starting in 3 seconds...${NC}"
+    sleep 3
 }
 
 install_deps() {
-    echo -e "${YELLOW}[*] Installing system packages (Please wait)...${NC}"
+    echo -e "${YELLOW}[*] Installing system packages (Please wait 2-3 mins)...${NC}"
     export DEBIAN_FRONTEND=noninteractive
     apt-get update -y >>"$LOG_FILE" 2>&1
     apt-get install -y curl wget git nginx sqlite3 certbot python3-certbot-nginx \
@@ -121,7 +120,6 @@ deploy_app() {
 }
 EOF
 
-    # Fetch files from GitHub
     curl -fsSL https://raw.githubusercontent.com/skphdplayz/alooz-website-v1/main/aloooz_server.js -o "$APP_DIR/server.js"
     curl -fsSL https://raw.githubusercontent.com/skphdplayz/alooz-website-v1/main/aloooz_index.html -o "$APP_DIR/public/index.html"
 
@@ -138,7 +136,7 @@ EOF
   "adminUser": "$ADMIN_USER",
   "adminPass": "$ADMIN_PASS",
   "jwtSecret": "$JWT_SECRET",
-  "googleClientId": "$GOOGLE_CID",
+  "googleClientId": "",
   "siteName": "ALOOZ HOSTING",
   "siteLogo": "",
   "stripeKey": "",
@@ -186,17 +184,16 @@ EOF
                 -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" \
                 --data "{\"type\":\"A\",\"name\":\"$DOMAIN\",\"content\":\"$SERVER_IP\",\"proxied\":false}" \
                 >>"$LOG_FILE" 2>&1
-            echo -e "${GREEN}[+] Cloudflare DNS record created (DNS only mode)${NC}"
+            echo -e "${GREEN}[+] Cloudflare DNS record created${NC}"
         fi
     fi
 
-    # Only try SSL if it's a real domain (not an IP)
     if [[ "$DOMAIN" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-        echo -e "${YELLOW}[!] IP address detected. Skipping SSL generation.${NC}"
+        echo -e "${YELLOW}[!] IP address detected. Skipping SSL.${NC}"
     else
-        sleep 15
+        sleep 5
         certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "admin@$DOMAIN" --redirect >>"$LOG_FILE" 2>&1 \
-            || echo -e "${YELLOW}[!] SSL failed - run later: certbot --nginx -d $DOMAIN${NC}"
+            || echo -e "${YELLOW}[!] SSL failed - DNS not ready. Run later: certbot --nginx -d $DOMAIN${NC}"
     fi
 }
 
@@ -205,70 +202,6 @@ start_service() {
     pm2 start server.js --name "$SERVICE_NAME" >>"$LOG_FILE" 2>&1
     pm2 startup systemd -u root --hp /root >>"$LOG_FILE" 2>&1
     pm2 save >>"$LOG_FILE" 2>&1
-    echo -e "${GREEN}[+] Service started${NC}"
-}
-
-management_panel() {
-    while true; do
-        clear
-        echo -e "${CYAN}+----------------------------------------------+${NC}"
-        echo -e "${CYAN}|        ALOOZ MANAGEMENT PANEL                |${NC}"
-        echo -e "${CYAN}+----------------------------------------------+${NC}"
-        echo -e "${GREEN} 1)${NC} Reset Cloudflare Token"
-        echo -e "${GREEN} 2)${NC} Reset Admin Username & Password"
-        echo -e "${GREEN} 3)${NC} Bot Status"
-        echo -e "${GREEN} 4)${NC} VPS Resources"
-        echo -e "${GREEN} 5)${NC} Uninstall Full System"
-        echo -e "${GREEN} 6)${NC} Reinstall Full System"
-        echo -e "${GREEN} 7)${NC} Reset Google Client ID"
-        echo -e "${GREEN} 8)${NC} View Config File"
-        echo -e "${GREEN} 9)${NC} Restart Service"
-        echo -e "${GREEN} 0)${NC} Exit"
-        echo ""
-        read -rp "$(echo -e ${YELLOW}"Choice: "${NC})" choice
-        case $choice in
-            1) read -rp "New CF Token: " T
-               python3 -c "import json;c=json.load(open('$CONF_FILE'));c['cfToken']='$T';json.dump(c,open('$CONF_FILE','w'),indent=2)"
-               chmod 600 "$CONF_FILE"; echo -e "${GREEN}Updated${NC}" ;;
-            2) read -rp "New Username: " NU
-               read -rsp "New Password: " NP; echo
-               HASH=$(cd "$APP_DIR" && node -e "console.log(require('bcryptjs').hashSync('$NP',10))")
-               sqlite3 "$APP_DIR/data.db" "UPDATE admins SET username='$NU', password='$HASH' WHERE id=1;"
-               python3 -c "import json;c=json.load(open('$CONF_FILE'));c['adminUser']='$NU';c['adminPass']='$NP';json.dump(c,open('$CONF_FILE','w'),indent=2)"
-               echo -e "${GREEN}Updated${NC}" ;;
-            3) pm2 status "$SERVICE_NAME" 2>/dev/null
-               curl -s -o /dev/null -w "HTTP: %{http_code}\n" "http://$DOMAIN" 2>/dev/null ;;
-            4) echo "--- CPU ---"; top -bn1 | grep "Cpu(s)"
-               echo "--- MEM ---"; free -h
-               echo "--- DISK ---"; df -h /
-               echo "--- UPTIME ---"; uptime ;;
-            5) read -rp "Confirm uninstall (yes/no): " c
-               [[ "$c" == "yes" ]] && {
-                 pm2 delete "$SERVICE_NAME" 2>/dev/null || true
-                 pm2 save 2>/dev/null || true
-                 rm -f /etc/nginx/sites-enabled/aloooz /etc/nginx/sites-available/aloooz
-                 nginx -t && systemctl reload nginx 2>/dev/null || true
-                 rm -rf "$APP_DIR" "$CONF_FILE"
-                 echo -e "${GREEN}Uninstalled${NC}"
-               } ;;
-            6) read -rp "Reinstall (yes/no): " c
-               [[ "$c" == "yes" ]] && {
-                 pm2 delete "$SERVICE_NAME" 2>/dev/null || true
-                 rm -rf "$APP_DIR" "$CONF_FILE"
-                 collect_inputs; deploy_app; configure_nginx; start_service
-                 echo -e "${GREEN}Reinstalled${NC}"
-               } ;;
-            7) read -rp "New Google Client ID: " G
-               python3 -c "import json;c=json.load(open('$CONF_FILE'));c['googleClientId']='$G';json.dump(c,open('$CONF_FILE','w'),indent=2)"
-               pm2 restart "$SERVICE_NAME" >/dev/null 2>&1
-               echo -e "${GREEN}Updated${NC}" ;;
-            8) cat "$CONF_FILE" ;;
-            9) pm2 restart "$SERVICE_NAME" >/dev/null 2>&1 && echo -e "${GREEN}Restarted${NC}" ;;
-            0) exit 0 ;;
-            *) echo -e "${RED}Invalid choice${NC}" ;;
-        esac
-        echo ""; read -rp "Press Enter to continue..." _
-    done
 }
 
 main() {
@@ -279,17 +212,21 @@ main() {
     deploy_app
     configure_nginx
     start_service
+    
+    clear
+    echo -e "${GREEN}+--------------------------------------------------+${NC}"
+    echo -e "${GREEN}|       ALOOZ HOSTING INSTALLED SUCCESSFULLY       |${NC}"
+    echo -e "${GREEN}+--------------------------------------------------+${NC}"
+    echo -e " 🌐 URL      : ${CYAN}http://$DOMAIN${NC}"
+    echo -e " 👤 Admin    : ${CYAN}$ADMIN_USER${NC}"
+    echo -e " 🔑 Pass     : ${CYAN}$ADMIN_PASS${NC}"
+    echo -e " 📁 App Dir  : ${CYAN}$APP_DIR${NC}"
+    echo -e " 📄 Config   : ${CYAN}$CONF_FILE${NC}"
+    echo -e "${GREEN}+--------------------------------------------------+${NC}"
     echo ""
-    echo -e "${GREEN}+----------------------------------------------+${NC}"
-    echo -e "${GREEN}|   ALOOZ HOSTING INSTALLED SUCCESSFULLY       |${NC}"
-    echo -e "${GREEN}+----------------------------------------------+${NC}"
-    echo -e "URL     : ${CYAN}http://$DOMAIN${NC}"
-    echo -e "Admin   : ${CYAN}$ADMIN_USER${NC}"
-    echo -e "App Dir : ${CYAN}$APP_DIR${NC}"
-    echo -e "Config  : ${CYAN}$CONF_FILE${NC}"
+    echo -e "${YELLOW}Note: If SSL failed, wait 5 mins and run:${NC}"
+    echo -e "${CYAN}certbot --nginx -d $DOMAIN${NC}"
     echo ""
-    sleep 2
-    management_panel
 }
 
 main
